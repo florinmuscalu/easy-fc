@@ -1,11 +1,10 @@
 === Easy Flashcards ===
 Contributors: florinmuscalu
-Tags: flashcads
-Donate link: http://www.florinm.ro
-Requires at least: 3.3
-Requires PHP: 5.2.4
-Tested up to: 5.5.3
-Stable tag: 1.0.0
+Tags: flashcards
+Requires at least: 4.1
+Requires PHP: 5.4
+Tested up to: 7.2
+Stable tag: 2.0.0
 License: MIT License
 License URI: http://opensource.org/licenses/MIT
 
@@ -20,7 +19,8 @@ genk.txt:
 	"q2":{"q":"Value of PI?",   "a":"3.14"}
 	}
 	
-Load the file to your website.
+Upload the file to your website, inside the uploads folder (wp-content/uploads). Files outside it, and URLs, are not loaded.
+Card texts may contain HTML; scripts are removed.
 Then, in the page, add the flashcard:
 
 [easyfc title="General Knowledge" file="wp-content/uploads/2020/12/genk.txt"/]
@@ -33,6 +33,9 @@ And that's it. If you want to customize the look, modify easyfc.css.
 2. Back of the card
 
 == Changelog ==
+
+= 2.0.0 =
+Deck files must be inside the uploads folder. Fixes script injection and crashes.
 
 = 1.0.0 =
 Initial upload

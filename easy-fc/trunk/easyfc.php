@@ -2,10 +2,10 @@
 /*
 Plugin Name: Easy Flashcards
 Description: Easily integrate flashcards in your posts and pages
-Version: 1.0
+Version: 2.0.0
 Author: Florin Muscalu
-Author URI: http://www.florinm.ro
-Plugin URI: https://florinm.ro/flashcards/
+Author URI: https://github.com/florinmuscalu
+Plugin URI: https://github.com/florinmuscalu/easy-fc
 License: MIT License
 License URI: http://opensource.org/licenses/MIT
 
@@ -20,7 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 */
  
 function easyfc_scripts(){
-	wp_enqueue_script('easyfc-script',plugins_url('easyfc.js' , __FILE__ ), $ver="1.3" );
+	wp_enqueue_script('easyfc-script',plugins_url('easyfc.js' , __FILE__ ), array(), '2.0.0' );
 
     $scriptData = array(
         'easyfc_questions_text' => get_option('easyfc_questions_text'),
@@ -36,70 +36,77 @@ function easyfc_scripts(){
     );
     wp_localize_script('easyfc-script', 'fc_options', $scriptData);
 	
-	wp_register_style( 'easyfc-style', plugins_url('easyfc.css', __FILE__), $ver="1.3" );
+	wp_register_style( 'easyfc-style', plugins_url('easyfc.css', __FILE__), array(), '2.0.0' );
 	wp_enqueue_style( 'easyfc-style' );
 }
 
-class Question
-	{
-    	public $q;
-    	public $a;
-		public $font_front;
-		public $font_back;
-		public $height;
+// JavaScript literal that is safe inside an inline <script> block
+function easyfc_js($value){
+	return wp_json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP);
+}
+
+function easyfc_error($message){
+	return '<p class="easyfc_error">Easy Flashcards: ' . esc_html($message) . '</p>';
+}
+
+// Loads a deck file. The file must be inside the WordPress uploads folder.
+function easyfc_load_cards($file){
+	$path = realpath($file);
+	$uploads = realpath(wp_upload_dir()['basedir']);
+	if ($path === false || $uploads === false || !is_file($path) || strpos($path, $uploads . DIRECTORY_SEPARATOR) !== 0) {
+		throw new Exception('file not found in the uploads folder: ' . $file);
 	}
 
+	$json = json_decode(file_get_contents($path), true);
+	if (!is_array($json) || count($json) == 0) {
+		throw new Exception('file is not a valid deck: ' . $file);
+	}
+
+	$cards = [];
+	foreach ($json as $k => $v) {
+		if (!isset($v['q'], $v['a']) || !is_scalar($v['q']) || !is_scalar($v['a'])) {
+			throw new Exception('card "' . $k . '" needs "q" and "a" texts');
+		}
+		$cards[] = [
+			// cards may contain HTML, but no scripts
+			'q' => wp_kses_post((string) $v['q']),
+			'a' => wp_kses_post((string) $v['a']),
+			'font_front' => absint(isset($v['font_front']) ? $v['font_front'] : get_option('easyfc_front_textsize')),
+			'font_back' => absint(isset($v['font_back']) ? $v['font_back'] : get_option('easyfc_back_textsize')),
+			'height' => absint(isset($v['height']) ? $v['height'] : 200),
+			'correct' => 0,
+		];
+	}
+	return $cards;
+}
+
 function easyfc_build($atts,$content=null){
-	
-	$string = file_get_contents($atts['file']);
-	$json_a = json_decode($string, true);
-	
-	$list = [];
-	foreach ($json_a as $k => $v) {
-		$Q = new Question();
-		$Q->q = $v["q"];
-		$Q->a = $v["a"];	
-//		echo $Q->q, ", \"", $Q->a, "\"<br><br>";
-		$Q->font_front = get_option('easyfc_front_textsize');	
-		if (isset ($v["font_front"])) {
-			$Q->font_front = $v["font_front"];	
-		}
-		$Q->font_back = get_option('easyfc_back_textsize');	
-		if (isset ($v["font_back"])) {
-			$Q->font_back = $v["font_back"];	
-		}
-		$Q->height = "200";	
-		if (isset ($v["height"])) {
-			$Q->height = $v["height"];	
-		}
-		array_push($list, $Q);
-	};	
-		
+	$atts = shortcode_atts(array('title' => '', 'file' => ''), $atts);
+	// the title ends up in innerHTML on the client, so no tags allowed
+	$title = sanitize_text_field($atts['title']);
+
+	try {
+		$cards = easyfc_load_cards($atts['file']);
+	} catch (Exception $e) {
+		return easyfc_error($e->getMessage());
+	}
+
 	$ret ='<script type="text/javascript">';
-	$ret = $ret . 'instance++;';
-	$ret = $ret . 'sets.push(new flashcards(instance,"' . $atts['title'] . '"));';
-	$ret = $ret . 'sets[instance].amount = ' . count($list) . ';';
-	
-	for ($c=0;$c<count($list);$c++) 
-		$ret = $ret . "sets[instance].cards.push({q:'" . $list[$c]->q . "', font_front:'" . $list[$c]->font_front . "', font_back:'" . $list[$c]->font_back . "', height:'" . $list[$c]->height . "', a:'" . $list[$c]->a . "',correct:0});\n";  
-		
+	$ret = $ret . 'fc_instance++;';
+	$ret = $ret . 'fc_sets.push(new fc_deck(fc_instance,' . easyfc_js($title) . '));';
+	$ret = $ret . 'fc_sets[fc_instance].amount = ' . count($cards) . ';';
+	$ret = $ret . 'fc_sets[fc_instance].cards = ' . easyfc_js($cards) . ';';
 	$ret = $ret . '</script>';
 	$ret = $ret . '
 	<div id="fc_start" class="flashcard_start">
 		<button id="fc_start_btn" class="flashcart_btn_start">
 			<script type="text/javascript">
-				if (getCookie(sets[instance].title)==""){
-					document.write(fc_setStartBtnText(sets[instance].title, sets[instance].amount, ""));
-				}
-				else{
-					
-					document.write(fc_setStartBtnText(sets[instance].title, sets[instance].amount, "' . get_option('easyfc_latest_try') . ': "+getCookie(sets[instance].title)+" ' . get_option('easyfc_correct_latest') . '."));
-				}
+				document.write(fc_setStartBtnText(fc_sets[fc_instance].title, fc_sets[fc_instance].amount, fc_latestText(fc_sets[fc_instance].title)));
 			</script>
 		</button>
 	</div>
 	<div id="fc_main" class="flashcard_main">
-		<div class="flashcard_header">' . $atts['title'] . '</div>
+		<div class="flashcard_header">' . esc_html($title) . '</div>
 		<div id="fc_flip" class="flipCard"> 
   			<div id="fc_content" class="card" onclick="this.classList.toggle(\'flipped\');"> 
     			<div id="fc_content_front" class="side front"></div> 
@@ -109,33 +116,33 @@ function easyfc_build($atts,$content=null){
 		
 		<div id="fc_footer" class="flashcard_footer"></div>
 		<div class="flashcard_buttons">
-			<button id="fc_btn_corect" class="flashcard_btn_correct" >' . get_option('easyfc_correct_btn') . '</button>
-			<button id="fc_btn_gresit" class="flashcard_btn_wrong" >' . get_option( 'easyfc_wrong_btn' ) . '</button>
-			<button id="fc_btn_reset" class="flashcard_btn_reset" style="align:left">' . get_option( 'easyfc_reset_btn' ) . '</button>
+			<button id="fc_btn_corect" class="flashcard_btn_correct" >' . esc_html(get_option('easyfc_correct_btn')) . '</button>
+			<button id="fc_btn_gresit" class="flashcard_btn_wrong" >' . esc_html(get_option('easyfc_wrong_btn')) . '</button>
+			<button id="fc_btn_reset" class="flashcard_btn_reset" style="align:left">' . esc_html(get_option('easyfc_reset_btn')) . '</button>
 		</div>
 	</div>
 	
 	<div id="fc_finish" class="flashcard_finish" style="display:none">
-		<h3>' . $atts['title'] . '</h3>
+		<h3>' . esc_html($title) . '</h3>
 		<p id="fc_message"></p>
 		<div id="fc_repeat">
-			<p>' . get_option( 'easyfc_repeat_wrong_text' ) . '</p>
+			<p>' . esc_html(get_option('easyfc_repeat_wrong_text')) . '</p>
 			<div>
-				<button id="fc_repeat_btn" class="flashcard_btn_yes">' . get_option( 'easyfc_yes_btn' ) . '</button>
-				<button id="fc_repeat_btn_nu_" class="flashcard_btn_no">' . get_option( 'easyfc_no_btn' ) . '</button>
+				<button id="fc_repeat_btn" class="flashcard_btn_yes">' . esc_html(get_option('easyfc_yes_btn')) . '</button>
+				<button id="fc_repeat_btn_nu_" class="flashcard_btn_no">' . esc_html(get_option('easyfc_no_btn')) . '</button>
 			</div>
 		</div>
 		<div id="fc_repeat_test">
-			<p>' . get_option( 'easyfc_repeat_all_text' ) . '</p>
+			<p>' . esc_html(get_option('easyfc_repeat_all_text')) . '</p>
 			<div>
-				<button id="fc_repeat_test_btn" class="flashcard_btn_yes">' . get_option( 'easyfc_yes_btn' ) . '</button>
-				<button id="fc_repeat_btn_nu1_" class="flashcard_btn_no">' . get_option( 'easyfc_no_btn' ) . '</button>
+				<button id="fc_repeat_test_btn" class="flashcard_btn_yes">' . esc_html(get_option('easyfc_yes_btn')) . '</button>
+				<button id="fc_repeat_btn_nu1_" class="flashcard_btn_no">' . esc_html(get_option('easyfc_no_btn')) . '</button>
 			</div>
 		</div>
 	</div>
 	 
 	<script type="text/javascript">
-		sets[instance].fc_setDivs();
+		fc_sets[fc_instance].fc_setDivs();
 	</script>';
 	return $ret;
 }
@@ -144,10 +151,10 @@ function easyfc_build($atts,$content=null){
 		add_action( 'wp_enqueue_scripts', 'easyfc_scripts' );
 		add_shortcode("easyfc", "easyfc_build");
 	}
-	add_action( 'init', 'set_default_options' );
+	add_action( 'init', 'easyfc_set_default_options' );
 	add_action( 'admin_menu', 'easy_fc_info_menu' );  
  
-	function set_default_options() {
+	function easyfc_set_default_options() {
     	if (get_option('easyfc_correct_btn', '1') == '1') update_option('easyfc_correct_btn', 'Correct');
 		if (get_option('easyfc_wrong_btn', '1') == '1') update_option('easyfc_wrong_btn', 'Wrong');
 		if (get_option('easyfc_reset_btn', '1') == '1') update_option('easyfc_reset_btn', 'Reset');
@@ -240,71 +247,71 @@ function easyfc_build($atts,$content=null){
 				<table class="form-table">       
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Correct button text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_correct_btn" value="<?php echo get_option( 'easyfc_correct_btn' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_correct_btn" value="<?php echo esc_attr( get_option( 'easyfc_correct_btn' ) ); ?>"/></td>       
 					</tr>     
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Wrong button text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_wrong_btn" value="<?php echo get_option( 'easyfc_wrong_btn' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_wrong_btn" value="<?php echo esc_attr( get_option( 'easyfc_wrong_btn' ) ); ?>"/></td>       
 					</tr>     
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Reset button text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_reset_btn" value="<?php echo get_option( 'easyfc_reset_btn' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_reset_btn" value="<?php echo esc_attr( get_option( 'easyfc_reset_btn' ) ); ?>"/></td>       
 					</tr>     
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Yes button text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_yes_btn" value="<?php echo get_option( 'easyfc_yes_btn' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_yes_btn" value="<?php echo esc_attr( get_option( 'easyfc_yes_btn' ) ); ?>"/></td>       
 					</tr>     
 					<tr valign="top">       
 						<th scope="row" style="width:300px">No button text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_no_btn" value="<?php echo get_option( 'easyfc_no_btn' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_no_btn" value="<?php echo esc_attr( get_option( 'easyfc_no_btn' ) ); ?>"/></td>       
 					</tr>     
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"questions" text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_questions_text" value="<?php echo get_option( 'easyfc_questions_text' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_questions_text" value="<?php echo esc_attr( get_option( 'easyfc_questions_text' ) ); ?>"/></td>       
 					</tr>     	
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Bottom question counter text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_question_text" value="<?php echo get_option( 'easyfc_question_text' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_question_text" value="<?php echo esc_attr( get_option( 'easyfc_question_text' ) ); ?>"/></td>       
 					</tr>    
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Bottom correct answers text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_correct_answers_text" value="<?php echo get_option( 'easyfc_correct_answers_text' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_correct_answers_text" value="<?php echo esc_attr( get_option( 'easyfc_correct_answers_text' ) ); ?>"/></td>       
 					</tr>  
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"Do you want to repeat the test?" text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_repeat_all_text" value="<?php echo get_option( 'easyfc_repeat_all_text' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_repeat_all_text" value="<?php echo esc_attr( get_option( 'easyfc_repeat_all_text' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"Do you want to repeat the questions you answered incorrectly?" text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_repeat_wrong_text" value="<?php echo get_option( 'easyfc_repeat_wrong_text' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_repeat_wrong_text" value="<?php echo esc_attr( get_option( 'easyfc_repeat_wrong_text' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"You correctly answered" message text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_correct_answers_text2" value="<?php echo get_option( 'easyfc_correct_answers_text2' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_correct_answers_text2" value="<?php echo esc_attr( get_option( 'easyfc_correct_answers_text2' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"all the questions" message text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_correct_all_text" value="<?php echo get_option( 'easyfc_correct_all_text' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_correct_all_text" value="<?php echo esc_attr( get_option( 'easyfc_correct_all_text' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"questions out of" message text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_questions_total" value="<?php echo get_option( 'easyfc_questions_total' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_questions_total" value="<?php echo esc_attr( get_option( 'easyfc_questions_total' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Front card text size:</th>       
-						<td> <input type="text" style="width:50px" name="easyfc_front_textsize" value="<?php echo get_option( 'easyfc_front_textsize' ); ?>"/></td>       
+						<td> <input type="text" style="width:50px" name="easyfc_front_textsize" value="<?php echo esc_attr( get_option( 'easyfc_front_textsize' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">Back card text size:</th>       
-						<td> <input type="text" style="width:50px" name="easyfc_back_textsize" value="<?php echo get_option( 'easyfc_back_textsize' ); ?>"/></td>       
+						<td> <input type="text" style="width:50px" name="easyfc_back_textsize" value="<?php echo esc_attr( get_option( 'easyfc_back_textsize' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"Latest try" text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_latest_try" value="<?php echo get_option( 'easyfc_latest_try' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_latest_try" value="<?php echo esc_attr( get_option( 'easyfc_latest_try' ) ); ?>"/></td>       
 					</tr>
 					<tr valign="top">       
 						<th scope="row" style="width:300px">"correct answers" text:</th>       
-						<td> <input type="text" style="width:400px" name="easyfc_correct_latest" value="<?php echo get_option( 'easyfc_correct_latest' ); ?>"/></td>       
+						<td> <input type="text" style="width:400px" name="easyfc_correct_latest" value="<?php echo esc_attr( get_option( 'easyfc_correct_latest' ) ); ?>"/></td>       
 					</tr>
 				</table>     
 				<?php submit_button(); ?>   </form>  

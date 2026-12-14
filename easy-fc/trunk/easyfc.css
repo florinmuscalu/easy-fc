@@ -35,7 +35,7 @@
 
 .flashcard_content img {max-height:90%;}
 
-.ul, li, ol li {margin-left:1em;}
+.flipCard li {margin-left:1em;}
 
 .flashcard_content p{
 	padding-bottom:0;
