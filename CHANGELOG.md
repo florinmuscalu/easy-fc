@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format is based on Keep a Changelog, and this project uses Semantic Versioning (major.minor.patch).
 
+## [2.1.0] - 2026-12-14
+
+### Added
+- Decks can be used with the keyboard: Enter or Space flips a card, arrow keys scroll long texts.
+- An installable zip with every release.
+
+### Fixed
+- Long questions and answers are no longer cut off; they scroll inside the card.
+- Long deck titles fit on the start button.
+
 ## [2.0.0] - 2026-12-14
 
 ### Changed

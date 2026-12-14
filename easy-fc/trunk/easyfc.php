@@ -2,7 +2,7 @@
 /*
 Plugin Name: Easy Flashcards
 Description: Easily integrate flashcards in your posts and pages
-Version: 2.0.0
+Version: 2.1.0
 Author: Florin Muscalu
 Author URI: https://github.com/florinmuscalu
 Plugin URI: https://github.com/florinmuscalu/easy-fc
@@ -20,7 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 */
  
 function easyfc_scripts(){
-	wp_enqueue_script('easyfc-script',plugins_url('easyfc.js' , __FILE__ ), array(), '2.0.0' );
+	wp_enqueue_script('easyfc-script',plugins_url('easyfc.js' , __FILE__ ), array(), '2.1.0' );
 
     $scriptData = array(
         'easyfc_questions_text' => get_option('easyfc_questions_text'),
@@ -36,7 +36,7 @@ function easyfc_scripts(){
     );
     wp_localize_script('easyfc-script', 'fc_options', $scriptData);
 	
-	wp_register_style( 'easyfc-style', plugins_url('easyfc.css', __FILE__), array(), '2.0.0' );
+	wp_register_style( 'easyfc-style', plugins_url('easyfc.css', __FILE__), array(), '2.1.0' );
 	wp_enqueue_style( 'easyfc-style' );
 }
 
@@ -108,9 +108,9 @@ function easyfc_build($atts,$content=null){
 	<div id="fc_main" class="flashcard_main">
 		<div class="flashcard_header">' . esc_html($title) . '</div>
 		<div id="fc_flip" class="flipCard"> 
-  			<div id="fc_content" class="card" onclick="this.classList.toggle(\'flipped\');"> 
-    			<div id="fc_content_front" class="side front"></div> 
-    			<div id="fc_content_back" class="side back"></div> 
+  			<div id="fc_content" class="card" role="button" tabindex="0"> 
+    			<div id="fc_content_front" class="side front" tabindex="-1"></div> 
+    			<div id="fc_content_back" class="side back" tabindex="-1"></div> 
   			</div> 
 		</div> 
 		
