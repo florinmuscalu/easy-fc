@@ -87,18 +87,35 @@ function fc_deck(id,title) {
 				fc_el("fc_repeat_test"+this.id).style.display="none";
 				fc_el("fc_repeat"+this.id).style.display="inline";
 			}
+			this.fc_focus((this.amount == this.correct.length) ? "fc_repeat_test_btn" : "fc_repeat_btn");
 			return; // deck finished, there is no next card to show
 		}
 
 		// update information which is displayed
 		fc_el("fc_content_front"+this.id).innerHTML = "<span style='width: 100%; font-size:"+this.cards[this.current].font_front+"px'>"+this.cards[this.current].q+"</span>";
+		fc_el("fc_content_front"+this.id).scrollTop = 0;
 		fc_el("fc_flip"+this.id).style.height = this.cards[this.current].height+"px";
 		// keep the card: it may be gone from this.current when the timer fires
 		const card = this.cards[this.current];
 		setTimeout(() => {  
 			fc_el("fc_content_back"+this.id).innerHTML = "<span style='width: 100%; color:black; text-align: -webkit-center; font-size:"+card.font_back+"px'>"+card.a+"</span>";
+			fc_el("fc_content_back"+this.id).scrollTop = 0;
 		}, 500);
 		fc_el("fc_footer"+this.id).innerHTML = fc_options.easyfc_question_text+" "+(this.current+1)+"/"+this.amount+". "+fc_options.easyfc_correct_answers_text+": "+this.correct.length;
+		this.fc_showSide();
+		this.fc_focus("fc_content");
+	}
+
+	// screen readers only get the side which is up
+	this.fc_showSide = function(){
+		var flipped = fc_el("fc_content"+this.id).classList.contains("flipped");
+		fc_el("fc_content_front"+this.id).setAttribute("aria-hidden", flipped);
+		fc_el("fc_content_back"+this.id).setAttribute("aria-hidden", !flipped);
+	}
+
+	// buttons get hidden when the view changes, so move the keyboard focus along
+	this.fc_focus = function(name){
+		fc_el(name+this.id).focus({preventScroll: true});
 	}
 
 	// continue learning a deck
@@ -128,6 +145,7 @@ function fc_deck(id,title) {
 		fc_el("fc_main"+this.id).style.display="none";
 		fc_el("fc_finish"+this.id).style.display="none";
 		window.scroll(0, this.yScroll);
+		this.fc_focus("fc_start_btn");
 	}
 	
 	this.fc_start_over = function() {
@@ -147,6 +165,8 @@ function fc_deck(id,title) {
 	
 	this.flip = function () {
     	fc_el('fc_content'+this.id).classList.toggle('flipped');
+		this.fc_showSide();
+		this.fc_focus("fc_content"); // a click may have focused one of the sides
 		if (fc_el("fc_btn_corect"+this.id).style.display == "none") {
 			fc_el("fc_btn_corect"+this.id).style.display="inline";
 			fc_el("fc_btn_gresit"+this.id).style.display="inline";
@@ -167,6 +187,20 @@ function fc_deck(id,title) {
 		
 		fc_el("fc_content").setAttribute("id", "fc_content"+this.id);
 		fc_el("fc_content"+this.id).setAttribute("onclick", "javascript:fc_sets["+this.id+"].flip();");
+		fc_el("fc_content"+this.id).addEventListener("keydown", (e) => {
+			if (e.key == "ArrowUp" || e.key == "ArrowDown") {
+				// scroll a long text; a short one leaves the arrows to the page
+				var side = fc_el((fc_el("fc_content"+this.id).classList.contains("flipped") ? "fc_content_back" : "fc_content_front")+this.id);
+				if (side.scrollHeight > side.clientHeight) {
+					e.preventDefault();
+					side.scrollTop += (e.key == "ArrowDown") ? 40 : -40;
+				}
+				return;
+			}
+			if (e.key != "Enter" && e.key != " ") return;
+			e.preventDefault(); // space would scroll the page
+			if (!e.repeat) this.flip();
+		});
 		
 		fc_el("fc_flip").setAttribute("id", "fc_flip"+this.id);
 		fc_el("fc_content_back").setAttribute("id", "fc_content_back"+this.id);

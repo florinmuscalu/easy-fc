@@ -2,7 +2,7 @@
 
 A WordPress plugin that adds flashcard decks to posts and pages. Write the cards in a small text file, upload it, and add one shortcode.
 
-Version 2.0.0 · WordPress 4.1 or newer (tested up to 7.2) · PHP 5.4 or newer · [MIT License](LICENSE)
+Version 2.1.0 · WordPress 4.1 or newer (tested up to 7.2) · PHP 5.4 or newer · [MIT License](LICENSE)
 
 ## Screenshots
 
@@ -30,7 +30,9 @@ The first two come from a site with Romanian button texts and a dark theme.
 
 ## Features
 
-- Cards flip on click.
+- Cards flip on click or tap, or with Enter and Space.
+- Works from the keyboard: Tab moves between the card and the buttons, arrow keys scroll a long text.
+- Long texts scroll inside the card, also on phones.
 - Cards are shuffled on every start.
 - Mark each answer as correct or wrong, then repeat only the wrong ones.
 - The latest score of each deck is remembered in the visitor's browser for 30 days.
@@ -40,8 +42,9 @@ The first two come from a site with Romanian button texts and a dark theme.
 
 ## Installation
 
-1. Copy the files from [`easy-fc/trunk`](easy-fc/trunk) to `wp-content/plugins/easy-fc/` on your site.
-2. Activate **Easy Flashcards** on the Plugins page.
+1. Download `easy-fc-2.1.0.zip` from the [latest release](https://github.com/florinmuscalu/easy-fc/releases/latest). Do not use the "Source code" files, their folder layout does not install.
+2. In the WordPress admin, open Plugins > Add New > Upload Plugin and choose the zip.
+3. Activate **Easy Flashcards**.
 
 ## Usage
 

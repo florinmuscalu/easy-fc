@@ -4,7 +4,7 @@ Tags: flashcards
 Requires at least: 4.1
 Requires PHP: 5.4
 Tested up to: 7.2
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: MIT License
 License URI: http://opensource.org/licenses/MIT
 
@@ -36,6 +36,9 @@ And that's it. If you want to customize the look, modify easyfc.css.
 5. Settings page
 
 == Changelog ==
+
+= 2.1.0 =
+Keyboard support. Long texts scroll inside the card instead of being cut off.
 
 = 2.0.0 =
 Deck files must be inside the uploads folder. Fixes script injection and crashes.
