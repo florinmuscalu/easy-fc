@@ -31,6 +31,9 @@ And that's it. If you want to customize the look, modify easyfc.css.
 
 1. Front of the card
 2. Back of the card
+3. Start button with the latest score
+4. Result at the end of a deck
+5. Settings page
 
 == Changelog ==
 
